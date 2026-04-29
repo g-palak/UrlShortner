@@ -4,10 +4,17 @@ const connection = require('./database');
 const { v4: uuidv4 } = require('uuid');
 const referenceTable = require('./referenceTable');
 const redisClient = require("./redisClient");
+const rateLimit = require("express-rate-limit");
+
+const limiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 min
+  max: 13 // limit each IP
+});
 
 module.exports = async (app, database) => {
 
     //middlewares
+    app.use(limiter);
     app.use(express.json({ limit: '1mb'}));
     app.use(express.urlencoded({ extended: true, limit: '1mb'}));
     app.use(cors({origin: "*"}));
@@ -16,6 +23,11 @@ module.exports = async (app, database) => {
     // APIs
     app.get('/shortify/:hashValue', async(req, res) => {
         const shortUrl = 'http://localhost:8000/shortify/' + req.params.hashValue;
+
+        connection.query(
+          'UPDATE Container SET click_count = click_count + 1 WHERE shortUrl=?',
+          [shortUrl]
+        );
 
         // 1. Check cache
         const cachedUrl = await redisClient.get(req.params.hashValue);
@@ -27,22 +39,23 @@ module.exports = async (app, database) => {
                     "ogUrl": cachedUrl
                 })
 
-            return; //res.redirect(cachedUrl);
-        }
+            // return; //res.redirect(cachedUrl);
+        } else {
 
-        // find the ogUrl corresponding to this short url in our database
-        connection.query('SELECT * FROM Container WHERE shortUrl=?', [shortUrl], async(err, rows) => {
-            if(err) console.log(err);
-            else{
-                const ogUrl = rows[0].longUrl;
-                res.status(200).json({
-                    "success": true,
-                    "ogUrl": ogUrl
-                })
-                await redisClient.set(req.params.hashValue, ogUrl, { EX: 3600 });
-                res.redirect(ogUrl);
-            }
-        })
+            // find the ogUrl corresponding to this short url in our database
+            connection.query('SELECT * FROM Container WHERE shortUrl=?', [shortUrl], async(err, rows) => {
+                if(err) console.log(err);
+                else{
+                    const ogUrl = rows[0].longUrl;
+                    res.status(200).json({
+                        "success": true,
+                        "ogUrl": ogUrl
+                    })
+                    await redisClient.set(req.params.hashValue, ogUrl, { EX: 3600 });
+                    // res.redirect(ogUrl);
+                }
+            })
+        }
 
         // await redisClient.set(code, longUrl, { EX: 3600 });
 
