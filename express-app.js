@@ -34,7 +34,7 @@ module.exports = async (app, database) => {
 
         if (cachedUrl) {
             console.log("Cache hit");
-            res.status(200).json({
+            res.status(200).json({  //what happens if you use the 301 or 302 statuscode (and proper response according to these)? or a redirection html response?
                     "success": true,
                     "ogUrl": cachedUrl
                 })
@@ -46,7 +46,7 @@ module.exports = async (app, database) => {
             connection.query('SELECT * FROM Container WHERE shortUrl=?', [shortUrl], async(err, rows) => {
                 if(err) console.log(err);
                 else{
-                    const ogUrl = rows[0].longUrl;
+                    const ogUrl = rows[0].longUrl;  //what happens if short url didn't exist?
                     res.status(200).json({
                         "success": true,
                         "ogUrl": ogUrl
@@ -66,7 +66,7 @@ module.exports = async (app, database) => {
         const ogUrl = req.body.url;
 
         // check if a short url corresponsing to this URL exists already
-        connection.query(`SELECT * FROM Container WHERE longUrl=?`, [ogUrl], (err, rows)  => {
+        connection.query(`SELECT * FROM Container WHERE longUrl=?`, [ogUrl], (err, rows)  => {  //sql injection possible?
             if(err){
                 console.log(err);
             }else{
@@ -102,7 +102,7 @@ module.exports = async (app, database) => {
                         dummyId = Math.floor(dummyId/62);
                     }
                     // we have generated the short hashValue
-                    const hashValue = genHashVal;
+                    const hashValue = genHashVal;    //this short url generation is completely independent of the longUrl (depends primarily on uuid), what are the advantages and disadvantages of this?
 
                     // Step-3: Generate your own short url from this hashed value
                     var shortUrl = "http://localhost:8000/shortify/" + hashValue;
@@ -121,7 +121,7 @@ module.exports = async (app, database) => {
                 }else{
                     res.status(200).json({
                         "message": "URL already shortified!",
-                        "shortUrl": rows[0].shortUrl,
+                        "shortUrl": rows[0].shortUrl,    //any expiry on the short url? If yes how to handle? If not what are the possible issues?
                         "longUrl": ogUrl
                     })
                 }
